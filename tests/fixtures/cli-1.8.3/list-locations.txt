@@ -1,0 +1,82 @@
+[1mISO   COUNTRY              CITY                           PING ESTIMATE
+[0mKR    South Korea          Seoul                          19        
+JP    Japan                Tokyo                          37        
+TW    Taiwan               Taipei                         63        
+NP    Nepal                Kathmandu                      65        
+IN    India                Mumbai (Virtual)               68        
+KH    Cambodia             Phnom Penh                     69        
+SG    Singapore            Singapore                      78        
+ID    Indonesia            Jakarta                        83        
+PH    Philippines          Manila                         91        
+HK    Hong Kong            Hong Kong                      92        
+CN    China                Shanghai (Virtual)             94        
+VN    Vietnam              Hanoi                          101       
+TH    Thailand             Bangkok                        103       
+KZ    Kazakhstan           Astana                         130       
+US    United States        Seattle                        136       
+US    United States        Phoenix                        138       
+US    United States        Las Vegas                      149       
+US    United States        Los Angeles                    152       
+CA    Canada               Vancouver                      154       
+LV    Latvia               Riga                           169       
+AU    Australia            Sydney                         174       
+US    United States        Atlanta                        179       
+US    United States        Denver                         183       
+MX    Mexico               Mexico City                    185       
+US    United States        Chicago                        188       
+US    United States        Dallas                         199       
+CA    Canada               Toronto                        203       
+US    United States        Boston                         207       
+CA    Canada               Montreal                       209       
+US    United States        New York                       219       
+NO    Norway               Oslo                           222       
+US    United States        Miami                          224       
+NZ    New Zealand          Auckland                       227       
+CO    Colombia             Bogota                         233       
+US    United States        Silicon Valley                 239       
+PE    Peru                 Lima                           244       
+ES    Spain                Barcelona                      272       
+CL    Chile                Santiago                       277       
+GB    United Kingdom       Manchester                     279       
+CH    Switzerland          Zurich                         283       
+FR    France               Marseille                      284       
+CZ    Czechia              Prague                         285       
+BE    Belgium              Brussels                       287       
+DK    Denmark              Copenhagen                     288       
+LU    Luxembourg           Luxembourg                     289       
+IT    Italy                Milan                          290       
+FI    Finland              Helsinki                       291       
+SE    Sweden               Stockholm                      295       
+FR    France               Paris                          295       
+DE    Germany              Berlin                         296       
+IT    Italy                Rome                           302       
+LT    Lithuania            Vilnius                        303       
+TR    Turkey               Istanbul                       304       
+HR    Croatia              Zagreb                         304       
+IE    Ireland              Dublin                         306       
+AE    UAE                  Dubai                          307       
+BG    Bulgaria             Sofia                          310       
+SK    Slovakia             Bratislava                     311       
+AT    Austria              Vienna                         311       
+RO    Romania              Bucharest                      311       
+NL    Netherlands          Amsterdam                      314       
+DE    Germany              Frankfurt                      318       
+EE    Estonia              Tallinn                        319       
+PL    Poland               Warsaw                         320       
+UA    Ukraine              Kyiv                           323       
+GR    Greece               Athens                         324       
+ES    Spain                Madrid                         324       
+BR    Brazil               São Paulo                      336       
+RS    Serbia               Belgrade                       338       
+EG    Egypt                Cairo                          341       
+PT    Portugal             Lisbon                         341       
+IL    Israel               Tel Aviv                       343       
+MD    Moldova              Chișinău                       347       
+HU    Hungary              Budapest                       347       
+IT    Italy                Palermo                        347       
+RU    Russia               Moscow (Virtual)               350       
+NG    Nigeria              Lagos                          361       
+CY    Cyprus               Nicosia                        376       
+GB    United Kingdom       London                         399       
+ZA    South Africa         Johannesburg                   452       
+AR    Argentina            Buenos Aires                   456       

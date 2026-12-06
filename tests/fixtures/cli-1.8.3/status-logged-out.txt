@@ -1,0 +1,2 @@
+You are not logged in
+You can log in by running `/run/decky-adguard-vpn/adguardvpn-cli login`

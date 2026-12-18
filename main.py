@@ -7,6 +7,7 @@ user Decky runs us as.
 """
 
 import asyncio
+import functools
 import json
 import logging
 import os
@@ -357,11 +358,12 @@ def text_ok(value, limit):
 
 def clean_prefs(raw):
     """Keep only well-formed values; anything else falls back to the default."""
-    prefs = {"auto_connect": False, "location": "", "favorites": []}
+    prefs = {"auto_connect": False, "top_bar_icon": True, "location": "", "favorites": []}
     if not isinstance(raw, dict):
         return prefs
-    if isinstance(raw.get("auto_connect"), bool):
-        prefs["auto_connect"] = raw["auto_connect"]
+    for switch in ("auto_connect", "top_bar_icon"):
+        if isinstance(raw.get(switch), bool):
+            prefs[switch] = raw[switch]
     if text_ok(raw.get("location"), 80):
         prefs["location"] = raw["location"]
     favorites = raw.get("favorites")
@@ -1518,8 +1520,36 @@ def snapshot():
     }
 
 
+# Decky's end of the socket in this process (3.3.1 and 4.0.0): as Decky stops the plugin
+# it closes its side, and UnixSocket._listen_for_method_call then reads "" over and over
+# without giving the event loop a turn. If the plugin was busy just then, _unload never
+# starts, and Decky kills the process 5 s on (SteamDeckHomebrew/decky-loader#975).
+# Waiting there instead lets it; a Decky that stops reading at the end is not changed by it.
+DECKY_SOCKET_MODULE = "decky_loader.localplatform.localsocket"
+
+
+def mend_decky_socket():
+    """True if mended now; False where there is no such loop, or it is mended already."""
+    socket_class = getattr(sys.modules.get(DECKY_SOCKET_MODULE), "UnixSocket", None)
+    read = getattr(socket_class, "_read_single_line", None)
+    if read is None or getattr(read, "mended", False):
+        return False
+
+    @functools.wraps(read)
+    async def read_single_line(self, reader):
+        line = await read(self, reader)
+        if not line and reader.at_eof():
+            await asyncio.get_running_loop().create_future()  # until the process ends
+        return line
+
+    read_single_line.mended = True
+    socket_class._read_single_line = read_single_line
+    return True
+
+
 class Plugin:
     async def _main(self):
+        mend_decky_socket()  # first: anything may be under way as Decky stops the plugin
         try:
             await asyncio.to_thread(prepare_storage_blocking)
         except (OSError, PluginError) as e:
@@ -1654,6 +1684,11 @@ class Plugin:
 
     async def set_auto_connect(self, enabled):
         state.prefs["auto_connect"] = bool(enabled)
+        save_prefs()
+        return snapshot()
+
+    async def set_top_bar_icon(self, enabled):
+        state.prefs["top_bar_icon"] = bool(enabled)
         save_prefs()
         return snapshot()
 

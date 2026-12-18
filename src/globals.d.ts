@@ -2,6 +2,8 @@
 // React are imported instead.
 interface Window {
     LocalizationManager?: any;
+    DFL?: any;
+    DeckyPluginLoader?: any;
 }
 
 // plugin.json, which the build puts in place of this import.

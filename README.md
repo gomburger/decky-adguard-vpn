@@ -29,7 +29,7 @@ Install updates the same way. Your login, favorites, and settings are kept.
 3. Press **Log In** and sign in by scanning the QR code with your phone, or with **Open in Browser**. The panel continues on its own when you finish.
 4. Turn on **VPN Connection**.
 
-While the VPN is connected, the shield icon in Decky's plugin list is green. If the connection ends unexpectedly, a "VPN disconnected" notification appears, even with the Quick Access menu closed. Disconnecting yourself, updating or removing the CLI does not notify. The plugin does not reconnect on its own.
+While the VPN is connected, a green shield shows in Steam's top bar. Select it to open the panel. If the connection ends unexpectedly, a "VPN disconnected" notification appears, even with the Quick Access menu closed. Disconnecting yourself, updating or removing the CLI does not notify. The plugin does not reconnect on its own.
 
 ## Locations and Favorites
 
@@ -44,6 +44,7 @@ While the VPN is connected, the shield icon in Decky's plugin list is green. If 
 ## Settings
 
 - **Auto-Connect**: Connects to the last location when Steam starts.
+- **Top Bar Icon**: Shows the shield in Steam's top bar while connected (on by default). While this is off, the shield in Decky's plugin list turns green instead. The setting needs Decky Loader 4; on an older version the plugin list's shield turns green.
 - **Log Out**: Signs out of your AdGuard account.
 
 ## AdGuard VPN CLI
@@ -54,7 +55,7 @@ The plugin does not include the CLI. It installs AdGuard's official CLI into its
 - **Updates**: The plugin checks for a new CLI when Steam starts, and again when you open the panel if the last check is more than 6 hours old. A new version shows a notice at the top of the panel. Updating checks the signature, and if the VPN was on, it reconnects after a short break.
 - **Check for Updates**: Checks right away.
 - **Verify Signature and Reinstall**: Shown when the installed CLI did not pass the signature check when the plugin loaded. The plugin then does not run the CLI until it is reinstalled.
-- **Remove AdGuard VPN CLI**: Disconnects, logs out, and deletes the CLI, your login, and the CLI settings. Favorites and Auto-Connect are kept.
+- **Remove AdGuard VPN CLI**: Disconnects, logs out, and deletes the CLI, your login, and the CLI settings. Favorites and the plugin's settings (Auto-Connect, Top Bar Icon) are kept.
 
 ## Troubleshooting
 
@@ -116,7 +117,7 @@ Steam Deck의 Quick Access 메뉴에서 AdGuard 공식 VPN CLI(`adguardvpn-cli`)
 3. **로그인**을 누르고 휴대폰으로 QR 코드를 찍거나 **브라우저에서 열기**로 로그인합니다. 완료되면 패널이 자동으로 넘어갑니다.
 4. **VPN 연결**을 켭니다.
 
-VPN이 연결된 동안에는 Decky 플러그인 목록의 방패 아이콘이 초록색입니다. 연결이 예기치 않게 끊기면 Quick Access 메뉴가 닫혀 있어도 "VPN 연결이 끊겼습니다" 알림이 뜹니다. 직접 끊거나 CLI를 업데이트·제거할 때는 알리지 않고, 플러그인이 스스로 다시 연결하지는 않습니다.
+VPN이 연결된 동안 Steam 상단바에 초록색 방패가 보이고, 누르면 패널이 열립니다. 연결이 예기치 않게 끊기면 Quick Access 메뉴가 닫혀 있어도 "VPN 연결이 끊겼습니다" 알림이 뜹니다. 직접 끊거나 CLI를 업데이트·제거할 때는 알리지 않고, 플러그인이 스스로 다시 연결하지는 않습니다.
 
 ## 위치와 즐겨찾기
 
@@ -131,6 +132,7 @@ VPN이 연결된 동안에는 Decky 플러그인 목록의 방패 아이콘이 �
 ## 설정
 
 - **자동 연결**: Steam이 시작될 때 마지막 위치로 연결합니다.
+- **상단바 아이콘**: 연결된 동안 Steam 상단바에 방패를 표시합니다(기본값 켜짐). 끄면 대신 Decky 플러그인 목록의 방패가 초록색으로 바뀝니다. 이 설정은 Decky Loader 4가 필요하며, 이전 버전에서는 목록의 방패가 초록색으로 바뀝니다.
 - **로그아웃**: AdGuard 계정에서 로그아웃합니다.
 
 ## AdGuard VPN CLI
@@ -141,7 +143,7 @@ CLI는 플러그인에 들어 있지 않습니다. 플러그인이 AdGuard 공�
 - **업데이트**: Steam이 시작될 때, 그리고 패널을 열 때 마지막 확인에서 6시간이 지났으면 새 CLI 버전을 확인합니다. 새 버전이 있으면 패널 맨 위에 안내가 나타납니다. 업데이트할 때도 서명을 확인하며, VPN이 켜져 있었다면 잠시 끊겼다가 다시 연결합니다.
 - **업데이트 확인**: 바로 확인합니다.
 - **서명 확인하고 다시 설치**: 플러그인을 불러올 때 설치된 CLI가 서명 확인을 통과하지 못한 경우에 나타납니다. 이때 플러그인은 다시 설치할 때까지 CLI를 실행하지 않습니다.
-- **AdGuard VPN CLI 제거**: VPN 연결을 끊고 로그아웃한 뒤 CLI와 로그인 정보, CLI 설정을 지웁니다. 즐겨찾기와 자동 연결 설정은 남습니다.
+- **AdGuard VPN CLI 제거**: VPN 연결을 끊고 로그아웃한 뒤 CLI와 로그인 정보, CLI 설정을 지웁니다. 즐겨찾기와 플러그인 설정(자동 연결, 상단바 아이콘)은 남습니다.
 
 ## 문제 해결
 

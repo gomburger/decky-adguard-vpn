@@ -175,11 +175,31 @@ function dropEchoedBack(event: any) {
     event.preventDefault();
 }
 
+// The A that opens the panel from the icon in Steam's header could reach it once more
+// as it appears and press what is focused first: the VPN switch. A within 150 ms of
+// that press, or of the panel being built or shown after it, is dropped.
+let panelAskedAt = 0;
+const PANEL_OPEN_MS = 1500;
+const OK_ECHO_MS = 150;
+
+export function markPanelAsked() {
+    panelAskedAt = Date.now();
+}
+
+function dropEchoedOk(event: any) {
+    const now = Date.now();
+    if (now - panelAskedAt >= PANEL_OPEN_MS || now - Math.max(panelAskedAt, panelShownAt) >= OK_ECHO_MS) return;
+    event.stopPropagation();
+    event.preventDefault();
+}
+
 function panelRef(element: any) {
     panelTop = element;
     if (element && !echoGuarded.has(element)) {
         echoGuarded.add(element);
         element.addEventListener("vgp_oncancel", dropEchoedBack);
+        // Before the row it is meant for hears it.
+        element.addEventListener("vgp_onok", dropEchoedOk, true);
     }
 }
 

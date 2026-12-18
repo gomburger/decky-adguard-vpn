@@ -1,11 +1,14 @@
-// Layer 6: the last state from the backend, kept between panel opens, the icon in
-// Decky's plugin list that shows it, and the toast when the VPN drops.
+// Layer 6: the last state from the backend, kept between panel opens, the icons in
+// Steam's header and Decky's plugin list that show it, and the toast when the VPN drops.
 
 import { toaster } from "@decky/api";
-import { useEffect, useState } from "react";
+import { Focusable } from "@decky/ui";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { eventsHeard, getState, listenState } from "./backend";
+import { markPanelAsked } from "./focus";
 import { isConnected } from "./pure";
 import { ON_COLOR, ShieldIcon, h, t } from "./shared";
+import { openPluginPanel, takeSteamFocus } from "./steam-internals";
 
 // Kept between panel opens so the panel can draw immediately instead of
 // waiting for the backend's first answer.
@@ -34,7 +37,7 @@ let seenBoot: string | null = null;
 // Whether the backend, as it last said, sends state events.
 let backendSends = false;
 
-// A new state from the backend, answered or told: kept, the list icon told, and a
+// A new state from the backend, answered or told: kept, the icons told, and a
 // toast for each drop the backend counted since the last one seen.
 export function rememberState(next: any) {
     if (next && next.seq < lastSeq) return;
@@ -50,7 +53,7 @@ export function rememberState(next: any) {
         if (typeof next.events === "boolean") backendSends = next.events;
     }
     lastState = next;
-    notifyListIcon(next);
+    notifyIcons();
     setFallback();
 }
 
@@ -96,24 +99,81 @@ export function stopWatching() {
     setFallback();
 }
 
-// The icon in Decky's plugin list turns green while the VPN is connected. Each
-// time the list appears it asks for the state (catching auto-connect at startup
-// or a drop while the panel was closed), and the panel tells it right away when
-// the state changes. get_state answers with what the backend last knew and then
-// checks again in the background; a change it finds comes as an event, and
-// without events the icon asks once more after that check.
-const LIST_ICON_RECHECK_MS = 2500;
-const listIconListeners = new Set<any>();
+// Where the connection shows with the panel closed: the icon in Steam's header, or,
+// with that turned off or not possible (addHeaderIcon), the colour of the icon in
+// Decky's plugin list. Both are told right away when the state changes.
+const iconListeners = new Set<() => void>();
+let headerWorks = false;
 
-function notifyListIcon(state: any) {
-    const connected = isConnected(state);
-    listIconListeners.forEach((listener) => listener(connected));
+function notifyIcons() {
+    iconListeners.forEach((listener) => listener());
 }
 
-export function PluginListIcon() {
-    const [connected, setConnected] = useState(isConnected(lastState));
+export function setHeaderWorks(works: boolean) {
+    headerWorks = works;
+    notifyIcons();
+}
+
+export function headerIconWorks() {
+    return headerWorks;
+}
+
+const shownInHeader = () => headerWorks && lastState?.prefs?.top_bar_icon === true;
+const inHeader = () => isConnected(lastState) && shownInHeader();
+const inList = () => isConnected(lastState) && !shownInHeader();
+
+function useIcon(shown: () => boolean) {
+    const [on, setOn] = useState(shown());
     useEffect(() => {
-        listIconListeners.add(setConnected);
+        const listener = () => setOn(shown());
+        iconListeners.add(listener);
+        listener();  // what changed since it was drawn
+        return () => { iconListeners.delete(listener); };
+    }, []);
+    return on;
+}
+
+// As Steam's own icons there: focused it turns white, and pressed it opens the panel.
+const HEADER_ICON_STYLE = `
+.adguard-vpn-header-icon { width: 40px; height: 40px; display: flex; align-items: center; justify-content: center; cursor: pointer; font-size: 18px; color: ${ON_COLOR}; }
+.adguard-vpn-header-icon:hover { background: #ffffff4d; }
+.adguard-vpn-header-icon.gpfocus { background: #fff; }`;
+
+function HeaderButton({ name }: any) {
+    const element = useRef<any>(null);
+    useLayoutEffect(() => () => {
+        // Gone while focused, as after a drop: the battery next to it takes the focus,
+        // which would else be nowhere.
+        const next = element.current?.classList.contains("gpfocus") && element.current.nextElementSibling;
+        if (next) setTimeout(() => takeSteamFocus(next));
+    }, []);
+    return h(Focusable, {
+        ref: element,
+        className: "adguard-vpn-header-icon",
+        noFocusRing: true,
+        role: "button",
+        "aria-label": t("topbar.open"),
+        onOKActionDescription: t("topbar.open"),
+        onActivate: () => {
+            markPanelAsked();
+            openPluginPanel(name);
+        },
+    }, h("style", null, HEADER_ICON_STYLE), h(ShieldIcon, { on: true }));
+}
+
+export function HeaderIcon({ name }: any) {
+    return useIcon(inHeader) ? h(HeaderButton, { name }) : null;
+}
+
+// Each time the list appears its icon asks for the state (catching auto-connect at
+// startup or a drop while the panel was closed). get_state answers with what the
+// backend last knew and then checks again in the background; a change it finds comes
+// as an event, and without events the icon asks once more after that check.
+const LIST_ICON_RECHECK_MS = 2500;
+
+export function PluginListIcon() {
+    const green = useIcon(inList);
+    useEffect(() => {
         const check = () => getState()
             .then((next: any) => {
                 if (!next) return;
@@ -124,10 +184,7 @@ export function PluginListIcon() {
         const recheck = setTimeout(() => {
             if (!(eventsHeard() && backendSends)) check();
         }, LIST_ICON_RECHECK_MS);
-        return () => {
-            clearTimeout(recheck);
-            listIconListeners.delete(setConnected);
-        };
+        return () => clearTimeout(recheck);
     }, []);
-    return h("span", { style: { display: "flex", color: connected ? ON_COLOR : undefined } }, h(ShieldIcon, { on: true }));
+    return h("span", { style: { display: "flex", color: green ? ON_COLOR : undefined } }, h(ShieldIcon, { on: true }));
 }

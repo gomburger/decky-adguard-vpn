@@ -4,14 +4,14 @@ import { ButtonItem, DialogButton, Field, Focusable, PanelSection, ToggleField }
 import { createRef, useCallback, useEffect, useRef, useState } from "react";
 import {
     cancelLogin, checkUpdate, clearError, connect, disconnect, getState, installCli, listLocations, logout,
-    setAutoConnect, setFavorites, setLocation, startLogin, toggleFavorite, uninstallCli, updateCli,
+    setAutoConnect, setFavorites, setLocation, setTopBarIcon, startLogin, toggleFavorite, uninstallCli, updateCli,
 } from "./backend";
 import { Opener, PANEL_CLASS, TopGroup, openerEcho, panel, showPanelModal, usePanelReturn } from "./focus";
 import { LocationPicker, confirmLogout, confirmUninstall } from "./picker";
 import { FASTEST, moved, panelView, titleCase, updateView } from "./pure";
 import { Chevron, ERROR_COLOR, LIST_BUTTON, LocationText, Note, OFF_COLOR, ON_COLOR, Row, ShieldIcon, WARN_COLOR, errorText, h, t } from "./shared";
 import { GAMEPAD_DOWN, GAMEPAD_UP, findScroller, openUrl, panelBackground, stickyHeaderHeight } from "./steam-internals";
-import { cachedLocations, cachedState, rememberLocations, rememberState } from "./watch";
+import { cachedLocations, cachedState, headerIconWorks, rememberLocations, rememberState } from "./watch";
 
 const POLL_MS = 2000;
 const FAST_POLL_MS = 500;
@@ -442,6 +442,12 @@ export function App() {
             checked: !!s.prefs.auto_connect,
             onChange: (on: any) => run(() => setAutoConnect(on)),
         })),
+        headerIconWorks() ? Row(h(ToggleField, {
+            label: t("topbar.label"),
+            description: t("topbar.description"),
+            checked: !!s.prefs.top_bar_icon,
+            onChange: (on: any) => run(() => setTopBarIcon(on)),
+        })) : null,
     ));
 
     const lic = s.license;

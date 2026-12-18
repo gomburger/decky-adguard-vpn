@@ -1,6 +1,6 @@
 {
   "name": "decky-adguard-vpn",
-  "version": "0.9.0",
+  "version": "0.9.1",
   "description": "Unofficial Decky plugin to control the official AdGuard VPN CLI from the Steam Deck Quick Access menu. Not affiliated with AdGuard.",
   "author": "gomburger",
   "homepage": "https://github.com/gomburger/decky-adguard-vpn#readme",
@@ -15,7 +15,7 @@
   "license": "MIT",
   "devDependencies": {
     "@decky/rollup": "1.0.2",
-    "@decky/ui": "4.16.5",
+    "@decky/ui": "5.0.4",
     "@types/react": "19.1.17",
     "@types/react-dom": "19.1.1",
     "rollup": "4.68.3",
@@ -27,6 +27,6 @@
     "check": "tsc -p ."
   },
   "dependencies": {
-    "@decky/api": "1.1.3"
+    "@decky/api": "1.2.0"
   }
 }

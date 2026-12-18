@@ -55,15 +55,16 @@ export function Note({ children, color }: any) {
         wordBreak: "keep-all", overflowWrap: "anywhere" } }, children);
 }
 
+const SHIELD = "M12 2 4 5v6c0 5 3.4 9.7 8 11 4.6-1.3 8-6 8-11V5l-8-3z";
+const CHECK = "M10.5 15.6l-3.2-3.2 1.4-1.4 1.8 1.8 4.8-4.8 1.4 1.4z";
+
+// The check is a hole in the shield, not a colour of its own: the row behind shows
+// through, so it stays readable when Steam inverts the focused row.
 export function ShieldIcon({ on }: any) {
     return h(
         "svg",
         { width: "1em", height: "1em", viewBox: "0 0 24 24", fill: "currentColor" },
-        h("path", {
-            d: "M12 2 4 5v6c0 5 3.4 9.7 8 11 4.6-1.3 8-6 8-11V5l-8-3z",
-            opacity: on ? 1 : 0.85,
-        }),
-        on ? h("path", { d: "m10.5 15.6-3.2-3.2 1.4-1.4 1.8 1.8 4.8-4.8 1.4 1.4z", fill: "#1a1f24" }) : null,
+        h("path", { d: on ? SHIELD + CHECK : SHIELD, fillRule: "evenodd", opacity: on ? 1 : 0.85 }),
     );
 }
 

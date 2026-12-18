@@ -8,6 +8,13 @@
 //   English, so a Korean Steam may show the panel in English.
 // - Navigation.CloseSideMenus, NavigateToExternalWeb (openUrl): "Open in Browser" on
 //   the login screen does nothing; the QR code and the link shown under it still work.
+// - The header's component, found with DFL.findVar (Decky Loader 4) by its
+//   quickAccessHeader prop, the battery in what it draws, by its
+//   neverShowBatteryPercent, and React's fibers of the headers already up
+//   (addHeaderIcon): no icon in the top bar, its setting is not shown, and the icon in
+//   Decky's plugin list turns green instead.
+// - DeckyPluginLoader.deckyState.setActivePlugin, Decky's own rather than Steam's
+//   (openPluginPanel): the icon opens Decky where it was left, not this panel.
 //
 // Steam's focus and React internals
 // - The __reactFiber$ key down to a navigation node's TakeFocus (takeSteamFocus, used
@@ -46,7 +53,8 @@
 // - .DialogContent and the padding around it (picker.ts): the location picker keeps
 //   Steam's 660 px width and less room for the list.
 
-import { Navigation, findSP } from "@decky/ui";
+import { Navigation, QuickAccessTab, findSP, getReactRoot } from "@decky/ui";
+import { Fragment, createElement } from "react";
 
 // Steam's EGamepadButton codes for the d-pad.
 export const GAMEPAD_UP = 9;
@@ -59,6 +67,17 @@ export function steamLocale() {
 export function openUrl(url: any) {
     Navigation.CloseSideMenus();
     Navigation.NavigateToExternalWeb(url);
+}
+
+// Decky's tab of the Quick Access menu, at this plugin's panel.
+export function openPluginPanel(name: string) {
+    try {
+        window.DeckyPluginLoader?.deckyState?.setActivePlugin?.(name);
+    }
+    catch {
+        // Decky changed: its tab opens where it was left.
+    }
+    Navigation.OpenQuickAccessMenu(QuickAccessTab.Decky);
 }
 
 // The document Steam draws its menus and modals in, or null.
@@ -119,4 +138,94 @@ export function stickyHeaderHeight(scroller: any, panelEl: any) {
         if (view.getComputedStyle(el).position === "sticky") return Math.max(0, Math.round(el.getBoundingClientRect().bottom - box.top));
     }
     return 0;
+}
+
+// The element in what a component drew whose own component's source has text.
+function drawnBy(node: any, text: string): any {
+    if (Array.isArray(node)) {
+        for (const child of node) {
+            const found = drawnBy(child, text);
+            if (found) return found;
+        }
+        return null;
+    }
+    if (!node?.props) return null;
+    if (typeof node.type === "function" && String(node.type).includes(text)) return node;
+    return drawnBy(node.props.children, text);
+}
+
+// node with the element found put in place of it, and what is around it made anew.
+function replaced(node: any, found: any, by: any): any {
+    if (node === found) return by;
+    if (Array.isArray(node)) return node.map((child) => replaced(child, found, by));
+    if (!node?.props?.children) return node;
+    return { ...node, props: { ...node.props, children: replaced(node.props.children, found, by) } };
+}
+
+// Draws icon in Steam's header, left of the battery: on its pages, and over a game
+// with the Steam or the Quick Access menu open (same as Screen Recorder). works is
+// told whether it can be. Returns what takes it out again.
+export function addHeaderIcon(icon: any, works: (can: boolean) => void): () => void {
+    try {
+        const header = window.DFL?.findVar?.((value: any) => !!value?.$$typeof && typeof value.type === "function"
+            && String(value.type).includes("quickAccessHeader"));
+        if (!header) return () => {};
+        const original = header.type;
+        let removed = false;
+        // Steam's controller settings have a header without the battery, so one drawn
+        // without it says something only while none was drawn with it.
+        let placed = false;
+        let told = true;
+        const tell = (can: boolean) => {
+            if (placed) return;
+            placed = can;
+            if (can === told) return;
+            told = can;
+            // Not while React draws.
+            setTimeout(() => { if (!removed) works(told); });
+        };
+        const patched = (props: any) => {
+            const drawn = original(props);
+            if (removed || !drawn) return drawn;
+            try {
+                const battery = drawnBy(drawn, "neverShowBatteryPercent");
+                tell(!!battery);
+                return battery ? replaced(drawn, battery, createElement(Fragment, { key: battery.key }, icon, battery)) : drawn;
+            }
+            catch {
+                return drawn;
+            }
+        };
+        patched.toString = () => String(original);  // still found by what it says
+        // The headers already up keep the function they were first drawn with; they take
+        // the other the next time they are drawn.
+        const swap = (from: any, to: any) => {
+            if (header.type !== from) return;  // another plugin's by now, which calls ours
+            header.type = to;
+            try {
+                const left: any[] = [getReactRoot(document.getElementById("root") as HTMLElement)];
+                while (left.length) {
+                    const fiber = left.pop();
+                    if (!fiber) continue;
+                    for (const side of [fiber, fiber.alternate]) {
+                        if (side?.elementType === header && side.type === from) side.type = to;
+                    }
+                    left.push(fiber.sibling, fiber.child);
+                }
+            }
+            catch {
+                // No fibers to read: only headers made from here on change.
+            }
+        };
+        swap(original, patched);
+        works(true);
+        return () => {
+            removed = true;
+            swap(patched, original);
+        };
+    }
+    catch {
+        // Steam changed: its header stays as it is.
+        return () => {};
+    }
 }

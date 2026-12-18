@@ -337,7 +337,7 @@ class PluginFilesTest(Isolated):
         return os.path.join(main.SETTINGS_DIR, name)
 
     def test_prefs_are_moved_and_old_files_removed(self):
-        prefs = {"auto_connect": True, "location": "SEOUL", "favorites": ["SEOUL", "TOKYO"]}
+        prefs = {"auto_connect": True, "top_bar_icon": False, "location": "SEOUL", "favorites": ["SEOUL", "TOKYO"]}
         self.write(self.old("prefs.json"), json.dumps(prefs).encode())
         self.write(self.old("cache.json"), b'{"status": {}}')
         main.prepare_storage_blocking()
@@ -347,11 +347,22 @@ class PluginFilesTest(Isolated):
         self.assertFalse(os.path.lexists(main.CACHE_FILE))  # not moved; rebuilt later
 
     def test_prefs_values_are_checked(self):
-        raw = {"auto_connect": "yes", "location": "x" * 500, "favorites": ["A", 3, "A", "B\n"],
+        raw = {"auto_connect": "yes", "top_bar_icon": 0, "location": "x" * 500, "favorites": ["A", 3, "A", "B\n"],
                "extra": 1}
         self.write(self.old("prefs.json"), json.dumps(raw).encode())
         main.prepare_storage_blocking()
-        self.assertEqual(main.load_prefs(), {"auto_connect": False, "location": "", "favorites": ["A"]})
+        self.assertEqual(main.load_prefs(), {"auto_connect": False, "top_bar_icon": True, "location": "", "favorites": ["A"]})
+
+    def test_top_bar_icon_is_on_until_turned_off(self):
+        main.prepare_storage_blocking()
+        # Saved before 0.9.1, without the setting.
+        main.state.prefs = {"auto_connect": True, "location": "SEOUL", "favorites": []}
+        main.save_prefs()
+        main.state.prefs = main.load_prefs()
+        self.assertTrue(main.state.prefs["top_bar_icon"])
+        snap = asyncio.run(main.Plugin().set_top_bar_icon(False))
+        self.assertFalse(snap["prefs"]["top_bar_icon"])
+        self.assertEqual(main.load_prefs(), {"auto_connect": True, "top_bar_icon": False, "location": "SEOUL", "favorites": []})
 
     def test_broken_json_starts_from_defaults(self):
         self.write(self.old("prefs.json"), b"{not json")
@@ -770,7 +781,7 @@ class OwnedRemovalTest(Isolated):
             raise TypeError("unexpected keyword argument 'user'")
 
         self.patch("run_as_user", rejecting)
-        prefs = {"auto_connect": True, "location": "SEOUL", "favorites": ["SEOUL"]}
+        prefs = {"auto_connect": True, "top_bar_icon": False, "location": "SEOUL", "favorites": ["SEOUL"]}
         self.write(os.path.join(main.SETTINGS_DIR, "prefs.json"), json.dumps(prefs).encode())
         self.write(os.path.join(main.SETTINGS_DIR, "home", ".local", "share", "adguardvpn-cli",
                                 "adguardvpn-cli.conf"), b"login")

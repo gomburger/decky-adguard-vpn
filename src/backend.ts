@@ -12,6 +12,7 @@ export const listLocations = callable<any[], any>("list_locations");
 export const connect = callable<any[], any>("connect");
 export const disconnect = callable<any[], any>("disconnect");
 export const setAutoConnect = callable<any[], any>("set_auto_connect");
+export const setTopBarIcon = callable<any[], any>("set_top_bar_icon");
 export const toggleFavorite = callable<any[], any>("toggle_favorite");
 export const setFavorites = callable<any[], any>("set_favorites");
 export const setLocation = callable<any[], any>("set_location");

@@ -1,5 +1,5 @@
 const manifest = {"name":"AdGuard VPN"};
-const API_VERSION = 2;
+const API_VERSION = 3;
 const internalAPIConnection = window.__DECKY_SECRET_INTERNALS_DO_NOT_USE_OR_YOU_WILL_BE_FIRED_deckyLoaderAPIInit;
 if (!internalAPIConnection) {
     throw new Error('[@decky/api]: Failed to connect to the loader as as the loader API was not initialized. This is likely a bug in Decky Loader.');
@@ -36,6 +36,7 @@ const listLocations = callable("list_locations");
 const connect = callable("connect");
 const disconnect = callable("disconnect");
 const setAutoConnect = callable("set_auto_connect");
+const setTopBarIcon = callable("set_top_bar_icon");
 const toggleFavorite = callable("toggle_favorite");
 const setFavorites = callable("set_favorites");
 const setLocation = callable("set_location");
@@ -178,6 +179,13 @@ function isConnected(state) {
 //   English, so a Korean Steam may show the panel in English.
 // - Navigation.CloseSideMenus, NavigateToExternalWeb (openUrl): "Open in Browser" on
 //   the login screen does nothing; the QR code and the link shown under it still work.
+// - The header's component, found with DFL.findVar (Decky Loader 4) by its
+//   quickAccessHeader prop, the battery in what it draws, by its
+//   neverShowBatteryPercent, and React's fibers of the headers already up
+//   (addHeaderIcon): no icon in the top bar, its setting is not shown, and the icon in
+//   Decky's plugin list turns green instead.
+// - DeckyPluginLoader.deckyState.setActivePlugin, Decky's own rather than Steam's
+//   (openPluginPanel): the icon opens Decky where it was left, not this panel.
 //
 // Steam's focus and React internals
 // - The __reactFiber$ key down to a navigation node's TakeFocus (takeSteamFocus, used
@@ -216,6 +224,7 @@ function isConnected(state) {
 // - .DialogContent and the padding around it (picker.ts): the location picker keeps
 //   Steam's 660 px width and less room for the list.
 
+
 // Steam's EGamepadButton codes for the d-pad.
 const GAMEPAD_UP = 9;
 const GAMEPAD_DOWN = 10;
@@ -225,6 +234,16 @@ function steamLocale() {
 function openUrl(url) {
     DFL.Navigation.CloseSideMenus();
     DFL.Navigation.NavigateToExternalWeb(url);
+}
+// Decky's tab of the Quick Access menu, at this plugin's panel.
+function openPluginPanel(name) {
+    try {
+        window.DeckyPluginLoader?.deckyState?.setActivePlugin?.(name);
+    }
+    catch {
+        // Decky changed: its tab opens where it was left.
+    }
+    DFL.Navigation.OpenQuickAccessMenu(DFL.QuickAccessTab.Decky);
 }
 // The document Steam draws its menus and modals in, or null.
 function menuDocument() {
@@ -286,6 +305,107 @@ function stickyHeaderHeight(scroller, panelEl) {
             return Math.max(0, Math.round(el.getBoundingClientRect().bottom - box.top));
     }
     return 0;
+}
+// The element in what a component drew whose own component's source has text.
+function drawnBy(node, text) {
+    if (Array.isArray(node)) {
+        for (const child of node) {
+            const found = drawnBy(child, text);
+            if (found)
+                return found;
+        }
+        return null;
+    }
+    if (!node?.props)
+        return null;
+    if (typeof node.type === "function" && String(node.type).includes(text))
+        return node;
+    return drawnBy(node.props.children, text);
+}
+// node with the element found put in place of it, and what is around it made anew.
+function replaced(node, found, by) {
+    if (node === found)
+        return by;
+    if (Array.isArray(node))
+        return node.map((child) => replaced(child, found, by));
+    if (!node?.props?.children)
+        return node;
+    return { ...node, props: { ...node.props, children: replaced(node.props.children, found, by) } };
+}
+// Draws icon in Steam's header, left of the battery: on its pages, and over a game
+// with the Steam or the Quick Access menu open (same as Screen Recorder). works is
+// told whether it can be. Returns what takes it out again.
+function addHeaderIcon(icon, works) {
+    try {
+        const header = window.DFL?.findVar?.((value) => !!value?.$$typeof && typeof value.type === "function"
+            && String(value.type).includes("quickAccessHeader"));
+        if (!header)
+            return () => { };
+        const original = header.type;
+        let removed = false;
+        // Steam's controller settings have a header without the battery, so one drawn
+        // without it says something only while none was drawn with it.
+        let placed = false;
+        let told = true;
+        const tell = (can) => {
+            if (placed)
+                return;
+            placed = can;
+            if (can === told)
+                return;
+            told = can;
+            // Not while React draws.
+            setTimeout(() => { if (!removed)
+                works(told); });
+        };
+        const patched = (props) => {
+            const drawn = original(props);
+            if (removed || !drawn)
+                return drawn;
+            try {
+                const battery = drawnBy(drawn, "neverShowBatteryPercent");
+                tell(!!battery);
+                return battery ? replaced(drawn, battery, SP_REACT.createElement(SP_REACT.Fragment, { key: battery.key }, icon, battery)) : drawn;
+            }
+            catch {
+                return drawn;
+            }
+        };
+        patched.toString = () => String(original); // still found by what it says
+        // The headers already up keep the function they were first drawn with; they take
+        // the other the next time they are drawn.
+        const swap = (from, to) => {
+            if (header.type !== from)
+                return; // another plugin's by now, which calls ours
+            header.type = to;
+            try {
+                const left = [DFL.getReactRoot(document.getElementById("root"))];
+                while (left.length) {
+                    const fiber = left.pop();
+                    if (!fiber)
+                        continue;
+                    for (const side of [fiber, fiber.alternate]) {
+                        if (side?.elementType === header && side.type === from)
+                            side.type = to;
+                    }
+                    left.push(fiber.sibling, fiber.child);
+                }
+            }
+            catch {
+                // No fibers to read: only headers made from here on change.
+            }
+        };
+        swap(original, patched);
+        works(true);
+        return () => {
+            removed = true;
+            swap(patched, original);
+        };
+    }
+    catch {
+        // Steam changed: its header stays as it is.
+        return () => { };
+    }
 }
 
 // Layer 1: the plugin's text, by language. Nothing here may call t(): this module
@@ -356,6 +476,9 @@ const STRINGS = {
         "settings": "Settings",
         "auto.label": "Auto-Connect",
         "auto.description": "Connects to the last location when Steam starts",
+        "topbar.label": "Top Bar Icon",
+        "topbar.description": "Shows a shield in Steam's top bar while connected. When off, the icon in Decky's plugin list turns green instead",
+        "topbar.open": "Open AdGuard VPN",
         "account": "Account",
         "account.logged_in": "Logged in",
         "logout": "Log Out",
@@ -440,6 +563,9 @@ const STRINGS = {
         "settings": "설정",
         "auto.label": "자동 연결",
         "auto.description": "Steam이 시작될 때 마지막 위치로 연결합니다",
+        "topbar.label": "상단바 아이콘",
+        "topbar.description": "연결된 동안 Steam 상단바에 방패를 표시합니다. 끄면 대신 플러그인 목록의 아이콘이 초록색으로 바뀝니다",
+        "topbar.open": "AdGuard VPN 열기",
         "account": "계정",
         "account.logged_in": "로그인됨",
         "logout": "로그아웃",
@@ -504,11 +630,12 @@ function Note({ children, color }) {
             // Korean wraps between words, not inside them; long links still wrap anywhere.
             wordBreak: "keep-all", overflowWrap: "anywhere" } }, children);
 }
+const SHIELD = "M12 2 4 5v6c0 5 3.4 9.7 8 11 4.6-1.3 8-6 8-11V5l-8-3z";
+const CHECK = "M10.5 15.6l-3.2-3.2 1.4-1.4 1.8 1.8 4.8-4.8 1.4 1.4z";
+// The check is a hole in the shield, not a colour of its own: the row behind shows
+// through, so it stays readable when Steam inverts the focused row.
 function ShieldIcon({ on }) {
-    return h("svg", { width: "1em", height: "1em", viewBox: "0 0 24 24", fill: "currentColor" }, h("path", {
-        d: "M12 2 4 5v6c0 5 3.4 9.7 8 11 4.6-1.3 8-6 8-11V5l-8-3z",
-        opacity: on ? 1 : 0.85,
-    }), on ? h("path", { d: "m10.5 15.6-3.2-3.2 1.4-1.4 1.8 1.8 4.8-4.8 1.4 1.4z", fill: "#1a1f24" }) : null);
+    return h("svg", { width: "1em", height: "1em", viewBox: "0 0 24 24", fill: "currentColor" }, h("path", { d: on ? SHIELD + CHECK : SHIELD, fillRule: "evenodd", opacity: on ? 1 : 0.85 }));
 }
 function SearchIcon() {
     return h("svg", { width: "16", height: "16", viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", strokeWidth: 2.5, strokeLinecap: "round" }, h("circle", { cx: 10.5, cy: 10.5, r: 6.5 }), h("path", { d: "m15.5 15.5 5 5" }));
@@ -694,11 +821,29 @@ function dropEchoedBack(event) {
     event.stopPropagation();
     event.preventDefault();
 }
+// The A that opens the panel from the icon in Steam's header could reach it once more
+// as it appears and press what is focused first: the VPN switch. A within 150 ms of
+// that press, or of the panel being built or shown after it, is dropped.
+let panelAskedAt = 0;
+const PANEL_OPEN_MS = 1500;
+const OK_ECHO_MS = 150;
+function markPanelAsked() {
+    panelAskedAt = Date.now();
+}
+function dropEchoedOk(event) {
+    const now = Date.now();
+    if (now - panelAskedAt >= PANEL_OPEN_MS || now - Math.max(panelAskedAt, panelShownAt) >= OK_ECHO_MS)
+        return;
+    event.stopPropagation();
+    event.preventDefault();
+}
 function panelRef(element) {
     panelTop = element;
     if (element && !echoGuarded.has(element)) {
         echoGuarded.add(element);
         element.addEventListener("vgp_oncancel", dropEchoedBack);
+        // Before the row it is meant for hears it.
+        element.addEventListener("vgp_onok", dropEchoedOk, true);
     }
 }
 function panel(sections) {
@@ -850,8 +995,8 @@ function confirmUninstall(onOK) {
     }), "uninstall");
 }
 
-// Layer 6: the last state from the backend, kept between panel opens, the icon in
-// Decky's plugin list that shows it, and the toast when the VPN drops.
+// Layer 6: the last state from the backend, kept between panel opens, the icons in
+// Steam's header and Decky's plugin list that show it, and the toast when the VPN drops.
 // Kept between panel opens so the panel can draw immediately instead of
 // waiting for the backend's first answer.
 let lastState = null;
@@ -874,7 +1019,7 @@ let seenDrops = null;
 let seenBoot = null;
 // Whether the backend, as it last said, sends state events.
 let backendSends = false;
-// A new state from the backend, answered or told: kept, the list icon told, and a
+// A new state from the backend, answered or told: kept, the icons told, and a
 // toast for each drop the backend counted since the last one seen.
 function rememberState(next) {
     if (next && next.seq < lastSeq)
@@ -894,7 +1039,7 @@ function rememberState(next) {
             backendSends = next.events;
     }
     lastState = next;
-    notifyListIcon(next);
+    notifyIcons();
     setFallback();
 }
 // The backend watches the connection itself and tells of a drop with an event, also
@@ -935,22 +1080,72 @@ function stopWatching() {
     unlisten = null;
     setFallback();
 }
-// The icon in Decky's plugin list turns green while the VPN is connected. Each
-// time the list appears it asks for the state (catching auto-connect at startup
-// or a drop while the panel was closed), and the panel tells it right away when
-// the state changes. get_state answers with what the backend last knew and then
-// checks again in the background; a change it finds comes as an event, and
-// without events the icon asks once more after that check.
-const LIST_ICON_RECHECK_MS = 2500;
-const listIconListeners = new Set();
-function notifyListIcon(state) {
-    const connected = isConnected(state);
-    listIconListeners.forEach((listener) => listener(connected));
+// Where the connection shows with the panel closed: the icon in Steam's header, or,
+// with that turned off or not possible (addHeaderIcon), the colour of the icon in
+// Decky's plugin list. Both are told right away when the state changes.
+const iconListeners = new Set();
+let headerWorks = false;
+function notifyIcons() {
+    iconListeners.forEach((listener) => listener());
 }
-function PluginListIcon() {
-    const [connected, setConnected] = SP_REACT.useState(isConnected(lastState));
+function setHeaderWorks(works) {
+    headerWorks = works;
+    notifyIcons();
+}
+function headerIconWorks() {
+    return headerWorks;
+}
+const shownInHeader = () => headerWorks && lastState?.prefs?.top_bar_icon === true;
+const inHeader = () => isConnected(lastState) && shownInHeader();
+const inList = () => isConnected(lastState) && !shownInHeader();
+function useIcon(shown) {
+    const [on, setOn] = SP_REACT.useState(shown());
     SP_REACT.useEffect(() => {
-        listIconListeners.add(setConnected);
+        const listener = () => setOn(shown());
+        iconListeners.add(listener);
+        listener(); // what changed since it was drawn
+        return () => { iconListeners.delete(listener); };
+    }, []);
+    return on;
+}
+// As Steam's own icons there: focused it turns white, and pressed it opens the panel.
+const HEADER_ICON_STYLE = `
+.adguard-vpn-header-icon { width: 40px; height: 40px; display: flex; align-items: center; justify-content: center; cursor: pointer; font-size: 18px; color: ${ON_COLOR}; }
+.adguard-vpn-header-icon:hover { background: #ffffff4d; }
+.adguard-vpn-header-icon.gpfocus { background: #fff; }`;
+function HeaderButton({ name }) {
+    const element = SP_REACT.useRef(null);
+    SP_REACT.useLayoutEffect(() => () => {
+        // Gone while focused, as after a drop: the battery next to it takes the focus,
+        // which would else be nowhere.
+        const next = element.current?.classList.contains("gpfocus") && element.current.nextElementSibling;
+        if (next)
+            setTimeout(() => takeSteamFocus(next));
+    }, []);
+    return h(DFL.Focusable, {
+        ref: element,
+        className: "adguard-vpn-header-icon",
+        noFocusRing: true,
+        role: "button",
+        "aria-label": t("topbar.open"),
+        onOKActionDescription: t("topbar.open"),
+        onActivate: () => {
+            markPanelAsked();
+            openPluginPanel(name);
+        },
+    }, h("style", null, HEADER_ICON_STYLE), h(ShieldIcon, { on: true }));
+}
+function HeaderIcon({ name }) {
+    return useIcon(inHeader) ? h(HeaderButton, { name }) : null;
+}
+// Each time the list appears its icon asks for the state (catching auto-connect at
+// startup or a drop while the panel was closed). get_state answers with what the
+// backend last knew and then checks again in the background; a change it finds comes
+// as an event, and without events the icon asks once more after that check.
+const LIST_ICON_RECHECK_MS = 2500;
+function PluginListIcon() {
+    const green = useIcon(inList);
+    SP_REACT.useEffect(() => {
         const check = () => getState()
             .then((next) => {
             if (!next)
@@ -963,12 +1158,9 @@ function PluginListIcon() {
             if (!(eventsHeard() && backendSends))
                 check();
         }, LIST_ICON_RECHECK_MS);
-        return () => {
-            clearTimeout(recheck);
-            listIconListeners.delete(setConnected);
-        };
+        return () => clearTimeout(recheck);
     }, []);
-    return h("span", { style: { display: "flex", color: connected ? ON_COLOR : undefined } }, h(ShieldIcon, { on: true }));
+    return h("span", { style: { display: "flex", color: green ? ON_COLOR : undefined } }, h(ShieldIcon, { on: true }));
 }
 
 // Layer 7: the Quick Access panel.
@@ -1329,7 +1521,12 @@ function App() {
         description: t("auto.description"),
         checked: !!s.prefs.auto_connect,
         onChange: (on) => run(() => setAutoConnect(on)),
-    }))));
+    })), headerIconWorks() ? Row(h(DFL.ToggleField, {
+        label: t("topbar.label"),
+        description: t("topbar.description"),
+        checked: !!s.prefs.top_bar_icon,
+        onChange: (on) => run(() => setTopBarIcon(on)),
+    })) : null));
     const lic = s.license;
     sections.push(h(DFL.PanelSection, { key: "account", title: t("account") }, Row(h(DFL.Field, { label: lic.email || t("account.logged_in"), description: [lic.tier, lic.valid_until && `~${lic.valid_until}`].filter(Boolean).join(" · ") || undefined })), Row(Opener("logout", h(DFL.ButtonItem, { layout: "below", disabled: busy, onClick: () => confirmLogout(() => run(logout)) }, t("logout"))))));
     const upd = s.update || {};
@@ -1364,12 +1561,15 @@ function App() {
 var index = definePlugin(() => {
     // Toasts a drop also while the Quick Access menu is closed.
     startWatching();
+    const removeHeaderIcon = addHeaderIcon(h(HeaderIcon, { key: "adguard-vpn", name: {"name":"AdGuard VPN"}.name }), setHeaderWorks);
     return {
         name: {"name":"AdGuard VPN"}.name,
         content: h(App, null),
         icon: h(PluginListIcon, null),
         onDismount() {
             stopWatching();
+            removeHeaderIcon();
+            setHeaderWorks(false); // gone from the header before that is drawn again
         },
     };
 });

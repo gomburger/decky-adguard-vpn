@@ -1,4 +1,4 @@
-// The drop toast and the list icon from states answered or told by event, while the
+// The drop toast and the icons (Steam's header, Decky's list) from states answered or told by event, while the
 // plugin is loaded (watch.ts): a toast for each drop the backend counted, none for
 // the first state or an old one, and asking while connected only without events.
 
@@ -6,13 +6,14 @@ import assert from "node:assert/strict";
 import { mock, test } from "node:test";
 import "./support/src-hooks.mjs";
 import { answers, asked, emit, listeners, toasts } from "./support/fake-decky-api.mjs";
-import { mount } from "./support/render.mjs";
+import { elements, mount } from "./support/render.mjs";
 
 globalThis.window = globalThis;
 window.LocalizationManager = { m_rgLocalesToUse: ["ko"] };
 mock.timers.enable({ apis: ["setInterval", "setTimeout"] });
 
-const { PluginListIcon, cachedState, rememberState, startWatching, stopWatching } = await import("../../src/watch.ts");
+const { HeaderIcon, PluginListIcon, cachedState, rememberState, setHeaderWorks, startWatching, stopWatching } = await import("../../src/watch.ts");
+const { panel } = await import("../../src/focus.ts");
 
 const base = { installed: true, events: true, drops: 0, status: { connected: false } };
 const up = (seq, drops = 0, more = {}) => ({ ...base, seq, drops, status: { connected: true }, ...more });
@@ -107,6 +108,81 @@ test("a drop in a restarted backend is not missed", () => {
     // Within the same run, the count goes on as before.
     emit("state_changed", { seq: 212, events: true, boot: "second", drops: 1, installed: true, status: { connected: false } });
     assert.equal(toasts.length, before + 1);
+});
+
+const header = () => mount(HeaderIcon, { name: "AdGuard VPN" }).draw();
+const withIcon = (top_bar_icon) => ({ prefs: { top_bar_icon } });
+
+test("connected shows in the header, or in the list where that is off or not possible", () => {
+    rememberState(up(220, 1, withIcon(true)));
+    // Steam's header not found: the list tells it.
+    assert.equal(header(), null);
+    assert.equal(iconColor(), "#67d28c");
+    setHeaderWorks(true);
+    assert.equal(header().type, "Focusable");
+    assert.equal(iconColor(), undefined);
+    rememberState(up(221, 1, withIcon(false)));
+    assert.equal(header(), null);
+    assert.equal(iconColor(), "#67d28c");
+    rememberState(up(222, 1, withIcon(true)));
+    // An event has no prefs: those of the last state hold.
+    emit("state_changed", { seq: 223, events: true, boot: "second", drops: 1, installed: true, status: { connected: false } });
+    assert.equal(header(), null);
+    assert.equal(iconColor(), undefined);
+    emit("state_changed", { seq: 224, events: true, boot: "second", drops: 1, installed: true, status: { connected: true } });
+    assert.equal(header().type, "Focusable");
+});
+
+test("pressing the header icon opens this plugin's panel, and that press goes no further", (t) => {
+    let now = 1_000_000;
+    t.mock.method(Date, "now", () => now);
+    const did = [];
+    globalThis.DFL = { Navigation: { OpenQuickAccessMenu: (tab) => did.push(["open", tab]) } };
+    globalThis.DeckyPluginLoader = { deckyState: { setActivePlugin: (name) => did.push(["plugin", name]) } };
+    t.after(() => { delete globalThis.DFL; delete globalThis.DeckyPluginLoader; });
+    // The panel as it is put in the page, with what it listens to.
+    const heard = {};
+    const { ref } = elements(panel([])).find((node) => node.props.className === "adguard-vpn-panel").props;
+    ref({ addEventListener: (event, listener, capture) => { heard[event] = { listener, capture }; } });
+    const pressed = () => {
+        let passed = true;
+        heard.vgp_onok.listener({ stopPropagation: () => { passed = false; }, preventDefault: () => {} });
+        return passed;
+    };
+    assert.equal(heard.vgp_onok.capture, true);
+    assert.equal(pressed(), true);
+    header().props.onActivate();
+    assert.deepEqual(did, [["plugin", "AdGuard VPN"], ["open", 999]]);
+    assert.equal(pressed(), false);
+    now += 150;
+    assert.equal(pressed(), true);
+    // Without Decky's part, its tab still opens.
+    globalThis.DeckyPluginLoader = undefined;
+    header().props.onActivate();
+    assert.deepEqual(did.at(-1), ["open", 999]);
+    ref(null);
+});
+
+test("gone while focused, the header icon leaves the focus to what is next to it", () => {
+    const react = globalThis.SP_REACT;
+    const { useRef, useLayoutEffect } = react;
+    let ref, leave;
+    react.useRef = (first) => (ref = { current: first });
+    react.useLayoutEffect = (effect) => { leave = effect(); };
+    try {
+        let focused = 0;
+        const nextElementSibling = { focus: () => focused++ };
+        for (const [name, expected] of [["other", 0], ["gpfocus", 1]]) {
+            header();
+            ref.current = { classList: { contains: (asked) => asked === name }, nextElementSibling };
+            leave();
+            mock.timers.tick(1);
+            assert.equal(focused, expected);
+        }
+    }
+    finally {
+        Object.assign(react, { useRef, useLayoutEffect });
+    }
 });
 
 test("unloading stops listening and asking", () => {

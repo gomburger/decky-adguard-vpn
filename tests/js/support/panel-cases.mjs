@@ -16,7 +16,7 @@ export async function panelTests(locale, lang) {
     const { STRINGS } = await import("../../../src/strings.ts");
     const { App } = await import("../../../src/panel.ts");
     const { LocationPicker } = await import("../../../src/picker.ts");
-    const { PluginListIcon, rememberLocations, rememberState } = await import("../../../src/watch.ts");
+    const { PluginListIcon, rememberLocations, rememberState, setHeaderWorks } = await import("../../../src/watch.ts");
     const { LANG } = await import("../../../src/shared.ts");
     const { translate } = await import("../../../src/pure.ts");
     const t = (key, vars) => translate(STRINGS, lang, key, vars);
@@ -232,11 +232,36 @@ export async function panelTests(locale, lang) {
         assert.ok(say(tree).includes(t("picker.empty")));
     });
 
+    test(`${lang}: the top bar icon's setting shows only where the icon can`, () => {
+        const state = { ...base, prefs: { ...base.prefs, top_bar_icon: true } };
+        assert.equal(button(draw(state), t("topbar.label")), undefined);
+        setHeaderWorks(true);
+        try {
+            const { node } = button(draw(state), t("topbar.label"));
+            assert.equal(node.props.checked, true);
+            asked.length = 0;
+            node.props.onChange(false);
+            assert.deepEqual(asked, [["set_top_bar_icon", false]]);
+            noKeys(draw(state));
+        }
+        finally {
+            setHeaderWorks(false);
+        }
+    });
+
     test(`${lang}: the plugin list icon`, () => {
         rememberState(connected);
         assert.equal(mount(PluginListIcon).draw().props.style.color, "#67d28c");
         rememberState(base);
         assert.equal(mount(PluginListIcon).draw().props.style.color, undefined);
+        // The check is a hole in the shield, so it follows a focused row's inverted colours.
+        const svg = elements(mount(PluginListIcon).draw()).find((e) => e.type === "svg");
+        assert.equal(svg.props.fill, "currentColor");
+        const paths = elements(svg).filter((e) => e.type === "path");
+        assert.equal(paths.length, 1);
+        assert.equal(paths[0].props.fill, undefined);
+        assert.equal(paths[0].props.fillRule, "evenodd");
+        assert.equal(paths[0].props.d.match(/M/g).length, 2);
         // The drop toast's text (watch.ts) is there in this language.
         assert.equal(t("toast.dropped"), lang === "ko" ? "VPN 연결이 끊겼습니다" : "VPN disconnected");
     });

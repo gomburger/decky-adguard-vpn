@@ -3,6 +3,7 @@
 
 const use = (name) => (...args) => globalThis.SP_REACT[name](...args);
 
+export const Fragment = "Fragment";
 export const createElement = use("createElement");
 export const createRef = use("createRef");
 export const useCallback = use("useCallback");
